@@ -186,7 +186,7 @@ static void bt_av_hdl_stack_evt(uint16_t event, void *p_param)
  * MAIN ENTRY POINT
  ******************************/
 
-void app_main(void)
+void init_bt(void)
 {
     char bda_str[18] = {0};
     /* initialize NVS — it is used to store PHY calibration data */

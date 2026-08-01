@@ -61,16 +61,13 @@ void init_i2s(void)
             },
         },
     };
-    /* Initialize the channels */
-    // ESP_ERROR_CHECK(i2s_channel_init_std_mode(rx_chan, &d_cfg));
+
     // ESP_ERROR_CHECK(i2s_channel_init_std_mode(tx_chan_1, &d_cfg));
     // ESP_ERROR_CHECK(i2s_channel_init_std_mode(tx_chan_2, &s_cfg));
 
-    ESP_LOGI("TEST", "2");
-    ESP_ERROR_CHECK(i2s_channel_init_std_mode(tx_chan_1, &d_cfg));
 
-    ESP_LOGI("TEST", "3");
+    ESP_ERROR_CHECK(i2s_channel_init_std_mode(tx_chan_1, &d_cfg));
     ESP_ERROR_CHECK(i2s_channel_init_std_mode(tx_chan_2, &s_cfg));
 
-    ESP_LOGI("TEST", "4");
+    ESP_LOGI("I2S_INIT", "I2s init done");
 }

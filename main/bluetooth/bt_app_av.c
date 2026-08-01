@@ -29,6 +29,8 @@
 
 #include "sys/lock.h"
 
+#include "../i2s.h"
+
 /* AVRCP used transaction labels */
 #define APP_RC_CT_TL_GET_CAPS            (0)
 #define APP_RC_CT_TL_GET_META_DATA       (1)
@@ -87,11 +89,11 @@ static _lock_t s_volume_lock;
 static TaskHandle_t s_vcs_task_hdl = NULL;    /* handle for volume change simulation task */
 static uint8_t s_volume = 0;                 /* local volume value */
 static bool s_volume_notify;                 /* notify volume change or not */
-#ifndef CONFIG_EXAMPLE_A2DP_SINK_OUTPUT_INTERNAL_DAC
-i2s_chan_handle_t tx_chan = NULL;
-#else
-dac_continuous_handle_t tx_chan;
-#endif
+// #ifndef CONFIG_EXAMPLE_A2DP_SINK_OUTPUT_INTERNAL_DAC
+// i2s_chan_handle_t tx_chan = NULL;
+// #else
+// dac_continuous_handle_t tx_chan;
+// #endif
 
 #if CONFIG_EXAMPLE_AVRCP_CT_COVER_ART_ENABLE
 static bool cover_art_connected = false;
@@ -194,44 +196,45 @@ static void bt_av_notify_evt_handler(uint8_t event_id, esp_avrc_rn_param_t *even
 
 void bt_i2s_driver_install(void)
 {
-#ifdef CONFIG_EXAMPLE_A2DP_SINK_OUTPUT_INTERNAL_DAC
-    dac_continuous_config_t cont_cfg = {
-        .chan_mask = DAC_CHANNEL_MASK_ALL,
-        .desc_num = 8,
-        .buf_size = 2048,
-        .freq_hz = 44100,
-        .offset = 127,
-        .clk_src = DAC_DIGI_CLK_SRC_DEFAULT,   // Using APLL as clock source to get a wider frequency range
-        .chan_mode = DAC_CHANNEL_MODE_ALTER,
-    };
-    /* Allocate continuous channels */
-    ESP_ERROR_CHECK(dac_continuous_new_channels(&cont_cfg, &tx_chan));
-    /* Enable the continuous channels */
-    ESP_ERROR_CHECK(dac_continuous_enable(tx_chan));
-#else
-    i2s_chan_config_t chan_cfg = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
-    chan_cfg.auto_clear = true;
-    i2s_std_config_t std_cfg = {
-        .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(44100),
-        .slot_cfg = I2S_STD_MSB_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO),
-        .gpio_cfg = {
-            .mclk = I2S_GPIO_UNUSED,
-            .bclk = CONFIG_EXAMPLE_I2S_BCK_PIN,
-            .ws = CONFIG_EXAMPLE_I2S_LRCK_PIN,
-            .dout = CONFIG_EXAMPLE_I2S_DATA_PIN,
-            .din = I2S_GPIO_UNUSED,
-            .invert_flags = {
-                .mclk_inv = false,
-                .bclk_inv = false,
-                .ws_inv = false,
-            },
-        },
-    };
-    /* enable I2S */
-    ESP_ERROR_CHECK(i2s_new_channel(&chan_cfg, &tx_chan, NULL));
-    ESP_ERROR_CHECK(i2s_channel_init_std_mode(tx_chan, &std_cfg));
-    ESP_ERROR_CHECK(i2s_channel_enable(tx_chan));
-#endif
+// #ifdef CONFIG_EXAMPLE_A2DP_SINK_OUTPUT_INTERNAL_DAC
+//     dac_continuous_config_t cont_cfg = {
+//         .chan_mask = DAC_CHANNEL_MASK_ALL,
+//         .desc_num = 8,
+//         .buf_size = 2048,
+//         .freq_hz = 44100,
+//         .offset = 127,
+//         .clk_src = DAC_DIGI_CLK_SRC_DEFAULT,   // Using APLL as clock source to get a wider frequency range
+//         .chan_mode = DAC_CHANNEL_MODE_ALTER,
+//     };
+//     /* Allocate continuous channels */
+//     ESP_ERROR_CHECK(dac_continuous_new_channels(&cont_cfg, &tx_chan));
+//     /* Enable the continuous channels */
+//     ESP_ERROR_CHECK(dac_continuous_enable(tx_chan));
+// #else
+//     i2s_chan_config_t chan_cfg = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
+//     chan_cfg.auto_clear = true;
+//     i2s_std_config_t std_cfg = {
+//         .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(44100),
+//         .slot_cfg = I2S_STD_MSB_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO),
+//         .gpio_cfg = {
+//             .mclk = I2S_GPIO_UNUSED,
+//             .bclk = CONFIG_EXAMPLE_I2S_BCK_PIN,
+//             .ws = CONFIG_EXAMPLE_I2S_LRCK_PIN,
+//             .dout = CONFIG_EXAMPLE_I2S_DATA_PIN,
+//             .din = I2S_GPIO_UNUSED,
+//             .invert_flags = {
+//                 .mclk_inv = false,
+//                 .bclk_inv = false,
+//                 .ws_inv = false,
+//             },
+//         },
+//     };
+//     /* enable I2S */
+//     ESP_ERROR_CHECK(i2s_new_channel(&chan_cfg, &tx_chan, NULL));
+//     ESP_ERROR_CHECK(i2s_channel_init_std_mode(tx_chan, &std_cfg));
+//     ESP_ERROR_CHECK(i2s_channel_enable(tx_chan));
+// #endif
+    init_i2s();
 }
 
 void bt_i2s_driver_uninstall(void)
@@ -240,8 +243,10 @@ void bt_i2s_driver_uninstall(void)
     ESP_ERROR_CHECK(dac_continuous_disable(tx_chan));
     ESP_ERROR_CHECK(dac_continuous_del_channels(tx_chan));
 #else
-    ESP_ERROR_CHECK(i2s_channel_disable(tx_chan));
-    ESP_ERROR_CHECK(i2s_del_channel(tx_chan));
+    ESP_ERROR_CHECK(i2s_channel_disable(tx_chan_1));
+    ESP_ERROR_CHECK(i2s_del_channel(tx_chan_1));
+    ESP_ERROR_CHECK(i2s_channel_disable(tx_chan_2));
+    ESP_ERROR_CHECK(i2s_del_channel(tx_chan_2));
 #endif
 }
 
@@ -338,30 +343,21 @@ static void bt_av_hdl_a2d_evt(uint16_t event, void *p_param)
             if (oct0 & (0x01 << 3)) {
                 ch_count = 1;
             }
-        #ifdef CONFIG_EXAMPLE_A2DP_SINK_OUTPUT_INTERNAL_DAC
-            dac_continuous_disable(tx_chan);
-            dac_continuous_del_channels(tx_chan);
-            dac_continuous_config_t cont_cfg = {
-                .chan_mask = DAC_CHANNEL_MASK_ALL,
-                .desc_num = 8,
-                .buf_size = 2048,
-                .freq_hz = sample_rate,
-                .offset = 127,
-                .clk_src = DAC_DIGI_CLK_SRC_DEFAULT,   // Using APLL as clock source to get a wider frequency range
-                .chan_mode = (ch_count == 1) ? DAC_CHANNEL_MODE_SIMUL : DAC_CHANNEL_MODE_ALTER,
-            };
-            /* Allocate continuous channels */
-            dac_continuous_new_channels(&cont_cfg, &tx_chan);
-            /* Enable the continuous channels */
-            dac_continuous_enable(tx_chan);
-        #else
-            i2s_channel_disable(tx_chan);
+        
+            i2s_channel_disable(tx_chan_1);
+            i2s_channel_disable(tx_chan_2);
+            
             i2s_std_clk_config_t clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(sample_rate);
             i2s_std_slot_config_t slot_cfg = I2S_STD_MSB_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, ch_count);
-            i2s_channel_reconfig_std_clock(tx_chan, &clk_cfg);
-            i2s_channel_reconfig_std_slot(tx_chan, &slot_cfg);
-            i2s_channel_enable(tx_chan);
-        #endif
+
+            i2s_channel_reconfig_std_clock(tx_chan_1, &clk_cfg);
+            i2s_channel_reconfig_std_slot(tx_chan_1, &slot_cfg);
+            i2s_channel_enable(tx_chan_1);
+
+            i2s_channel_reconfig_std_clock(tx_chan_2, &clk_cfg);
+            i2s_channel_reconfig_std_slot(tx_chan_2, &slot_cfg);
+            i2s_channel_enable(tx_chan_2);
+
             ESP_LOGI(BT_AV_TAG, "Configure audio player: %x-%x-%x-%x",
                      a2d->audio_cfg.mcc.cie.sbc[0],
                      a2d->audio_cfg.mcc.cie.sbc[1],
