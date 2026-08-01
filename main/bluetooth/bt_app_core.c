@@ -151,16 +151,9 @@ static void bt_i2s_task_handler(void *arg)
                 }
                 //---------------
                 // todo data to in_buf
-                int16_t *src = (int16_t *)data;
                 size_t frames = item_size / (2 * sizeof(int16_t));
 
-                for (size_t i = 0; i < frames * 2; i++)
-                {
-                    in_buf[i] = ((int32_t)src[i]) << 16;
-                }
-
-
-                process_block(in_buf, M_Buf, H_L_Buf, frames);
+                process_block((int16_t *)data, M_Buf, H_L_Buf, frames);
                 
                 size_t out_bytes = frames * 2 * sizeof(int32_t);
 
@@ -173,7 +166,7 @@ static void bt_i2s_task_handler(void *arg)
             // #else
             //     i2s_channel_write(tx_chan, data, item_size, &bytes_written, portMAX_DELAY);
             // #endif
-            //     vRingbufferReturnItem(s_ringbuf_i2s, (void *)data);
+                vRingbufferReturnItem(s_ringbuf_i2s, (void *)data);
             }
         }
     }

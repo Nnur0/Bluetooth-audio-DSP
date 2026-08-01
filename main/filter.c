@@ -98,15 +98,15 @@ inline int32_t IRAM_ATTR iir1_process(
 }
 
 void IRAM_ATTR process_block(
-    const int32_t *in_buf,
+    const int16_t *in_buf,
     int32_t *M_Buf,
     int32_t *H_L_Buf,
     size_t frames
 ) {
     for (size_t i = 0; i < frames; i++) {
 
-        int32_t L = in_buf[2*i];
-        int32_t R = in_buf[2*i + 1];
+        int32_t L = (in_buf[2*i] << 16);
+        int32_t R = (in_buf[2*i + 1] << 16);
 
         // ---- Volume ----
         L = ((int64_t)L * main_volume)>> 12;
