@@ -24,6 +24,8 @@
 #include "../filter.h"
 #include "../i2s.h"
 
+#include "esp_timer.h"
+
 
 #define RINGBUF_HIGHEST_WATER_LEVEL    (32 * 1024)
 #define RINGBUF_PREFETCH_WATER_LEVEL   (20 * 1024)
@@ -126,12 +128,17 @@ static void bt_i2s_task_handler(void *arg)
      * `dma_frame_num * dma_desc_num * i2s_channel_num * i2s_data_bit_width / 8`.
      * Transmit `dma_frame_num * dma_desc_num` bytes to DMA is trade-off.
      */
-    const size_t item_size_upto = 240 * 6;
+    const size_t item_size_upto = 240 * 4;
     size_t bytes_written = 0;
 
-    int32_t *in_buf = (int32_t *)malloc(EXAMPLE_BUFF_SIZE);
+    // int32_t *in_buf = (int32_t *)malloc(EXAMPLE_BUFF_SIZE);
     int32_t *M_Buf = (int32_t *)malloc(EXAMPLE_BUFF_SIZE);
     int32_t *H_L_Buf = (int32_t *)malloc(EXAMPLE_BUFF_SIZE);
+    ESP_LOGI("MEM", "free heap %u", (unsigned)esp_get_free_heap_size());
+    ESP_LOGI("MEM", "largest block %u", (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT));
+
+    // static int32_t M_Buf[480 * 2];
+    // static int32_t H_L_Buf[480 * 2];
 
     // ESP_ERROR_CHECK(i2s_channel_enable(tx_chan_1));
     // ESP_ERROR_CHECK(i2s_channel_enable(tx_chan_2));
@@ -152,8 +159,14 @@ static void bt_i2s_task_handler(void *arg)
                 //---------------
                 // todo data to in_buf
                 size_t frames = item_size / (2 * sizeof(int16_t));
-
+                // int64_t t0 = esp_timer_get_time();
                 process_block((int16_t *)data, M_Buf, H_L_Buf, frames);
+                vRingbufferReturnItem(s_ringbuf_i2s, (void *)data);
+                // int64_t t1 = esp_timer_get_time();
+                // ESP_LOGI("TIME", "%lld us", t1 - t0);
+                // ESP_LOGI("FRAMYES", "%u", (unsigned)frames);
+                // ESP_LOGI("STACK", "remaining=%u", uxTaskGetStackHighWaterMark(NULL));
+                // heap_caps_check_integrity_all(true);
                 
                 size_t out_bytes = frames * 2 * sizeof(int32_t);
 
@@ -166,7 +179,7 @@ static void bt_i2s_task_handler(void *arg)
             // #else
             //     i2s_channel_write(tx_chan, data, item_size, &bytes_written, portMAX_DELAY);
             // #endif
-                vRingbufferReturnItem(s_ringbuf_i2s, (void *)data);
+                
             }
         }
     }
@@ -178,7 +191,7 @@ static void bt_i2s_task_handler(void *arg)
 
 bool bt_app_work_dispatch(bt_app_cb_t p_cback, uint16_t event, void *p_params, int param_len, bt_app_copy_cb_t p_copy_cback)
 {
-    ESP_LOGD(BT_APP_CORE_TAG, "%s event: 0x%x, param len: %d", __func__, event, param_len);
+    ESP_LOGI(BT_APP_CORE_TAG, "%s event: 0x%x, param len: %d", __func__, event, param_len);
 
     bt_app_msg_t msg;
     memset(&msg, 0, sizeof(bt_app_msg_t));
@@ -191,6 +204,7 @@ bool bt_app_work_dispatch(bt_app_cb_t p_cback, uint16_t event, void *p_params, i
         return bt_app_send_msg(&msg);
     } else if (p_params && param_len > 0) {
         if ((msg.param = malloc(param_len)) != NULL) {
+            // ESP_LOGW("bt_app_work_dispatch", "memcpy dst=%p src=%p len=%d", msg.param, p_params, param_len);
             memcpy(msg.param, p_params, param_len);
             /* check if caller has provided a copy callback to do the deep copy */
             if (p_copy_cback) {
@@ -233,7 +247,7 @@ void bt_i2s_task_start_up(void)
         ESP_LOGE(BT_APP_CORE_TAG, "%s, ringbuffer create failed", __func__);
         return;
     }
-    xTaskCreate(bt_i2s_task_handler, "BtI2STask", 2048, NULL, configMAX_PRIORITIES - 3, &s_bt_i2s_task_handle);
+    xTaskCreate(bt_i2s_task_handler, "BtI2STask", 8192, NULL, configMAX_PRIORITIES - 3, &s_bt_i2s_task_handle);
 }
 
 void bt_i2s_task_shut_down(void)
@@ -266,7 +280,7 @@ size_t write_ringbuf(const uint8_t *data, size_t size)
         }
         return 0;
     }
-
+    // heap_caps_check_integrity_all(true);
     done = xRingbufferSend(s_ringbuf_i2s, (void *)data, size, (TickType_t)0);
 
     if (!done) {

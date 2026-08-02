@@ -8,9 +8,9 @@
 #define DOUT_1    GPIO_NUM_25 //regular esp does not have gpio46 old: 46; older: 9
 #define DOUT_2    GPIO_NUM_18 // old: 5
 
-#define samples 480
+#define samples 240
 #define EXAMPLE_BUFF_SIZE              samples * 2 * sizeof(int32_t)// stereo -> *2
-#define CLOCK   48000    
+#define CLOCK   44100    
 
 void init_i2s(void);
 

@@ -111,6 +111,7 @@ static void bt_app_alloc_meta_buffer(esp_avrc_ct_cb_param_t *param)
     esp_avrc_ct_cb_param_t *rc = (esp_avrc_ct_cb_param_t *)(param);
     uint8_t *attr_text = (uint8_t *) malloc (rc->meta_rsp.attr_length + 1);
 
+    // ESP_LOGW("bt_app_alloc_meta_buffer", "memcpy");
     memcpy(attr_text, rc->meta_rsp.attr_text, rc->meta_rsp.attr_length);
     attr_text[rc->meta_rsp.attr_length] = 0;
     rc->meta_rsp.attr_text = attr_text;
@@ -121,6 +122,7 @@ static bool image_handle_check(uint8_t *image_handle, int len)
 {
     /* Image handle length must be 7 */
     if (len == 7 && memcmp(image_handle_old, image_handle, 7) != 0) {
+        // ESP_LOGW("image_handle_check", "memcpy");
         memcpy(image_handle_old, image_handle, 7);
         return true;
     }
@@ -283,8 +285,8 @@ static void volume_change_simulation(void *arg)
     for (;;) {
         /* volume up locally every 10 seconds */
         vTaskDelay(10000 / portTICK_PERIOD_MS);
-        uint8_t volume = (s_volume + 5) & 0x7f;
-        volume_set_by_local_host(volume);
+        // uint8_t volume = (s_volume + 5) & 0x7f;
+        // volume_set_by_local_host(volume);
     }
 }
 
@@ -348,7 +350,8 @@ static void bt_av_hdl_a2d_evt(uint16_t event, void *p_param)
             i2s_channel_disable(tx_chan_2);
             
             i2s_std_clk_config_t clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(sample_rate);
-            i2s_std_slot_config_t slot_cfg = I2S_STD_MSB_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, ch_count);
+            i2s_std_slot_config_t slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_32BIT, I2S_SLOT_MODE_STEREO);
+            // I2S_STD_MSB_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, ch_count);
 
             i2s_channel_reconfig_std_clock(tx_chan_1, &clk_cfg);
             i2s_channel_reconfig_std_slot(tx_chan_1, &slot_cfg);

@@ -11,6 +11,6 @@ void app_main(void)
 
     init_bt();
     
-    xTaskCreatePinnedToCore(volumeControll, "volumeControll", 4096, NULL, 2, NULL, 0);
+    xTaskCreate(volumeControll, "volumeControll", 4096, NULL, 2, NULL);
     // xTaskCreatePinnedToCore(filter_old, "filter", 4096, NULL, 0, NULL, 1);
 }
