@@ -72,7 +72,8 @@ static void shiftPotiArr(int16_t main, int16_t high, int16_t mid, int16_t low){
 static int16_t read_adc(adc_channel_t channel) {
     int raw;
     adc_oneshot_read(adc_handle, channel, &raw);
-    return raw;
+    //return raw;
+    return 3000;
 }
 
 static int16_t make_exponential(int16_t x){
