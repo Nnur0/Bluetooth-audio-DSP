@@ -96,6 +96,36 @@ inline int32_t IRAM_ATTR iir1_process(
 
     return (int32_t)y;
 }
+void IRAM_ATTR dummy_process_block(
+    const int16_t *in_buf,
+    int32_t *M_Buf,
+    int32_t *H_L_Buf,
+    size_t frames
+) {
+    for (size_t i = 0; i < frames; i++) {
+
+        int32_t L = (in_buf[2*i] << 16);
+        int32_t R = (in_buf[2*i + 1] << 16);
+
+        // ---- Volume ----
+        // L = ((int64_t)L * main_volume)>> 12;
+        // R = ((int64_t)R * main_volume)>> 12;
+        // int64_t mono = ((int64_t)L + R) >> 1;
+
+        // int32_t midL = ((int64_t)L * mid_volume) >> 12;
+        // int32_t midR = ((int64_t)R * mid_volume) >> 12;
+        // int32_t high = (mono * high_volume) >> 12;
+        // int32_t low  = (mono * low_volume)  >> 12;
+
+
+        // ---- OUTPUT MAPPING ----
+        M_Buf[2*i]     = L;
+        M_Buf[2*i + 1] = R;
+
+        H_L_Buf[2*i]     = L;
+        H_L_Buf[2*i + 1] = R;
+    }
+}
 
 void IRAM_ATTR process_block(
     const int16_t *in_buf,

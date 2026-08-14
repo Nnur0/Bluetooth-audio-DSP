@@ -160,7 +160,7 @@ static void bt_i2s_task_handler(void *arg)
                 // todo data to in_buf
                 size_t frames = item_size / (2 * sizeof(int16_t));
                 // int64_t t0 = esp_timer_get_time();
-                process_block((int16_t *)data, M_Buf, H_L_Buf, frames);
+                dummy_process_block((int16_t *)data, M_Buf, H_L_Buf, frames);
                 vRingbufferReturnItem(s_ringbuf_i2s, (void *)data);
                 // int64_t t1 = esp_timer_get_time();
                 // ESP_LOGI("TIME", "%lld us", t1 - t0);
