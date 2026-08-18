@@ -125,6 +125,7 @@ static void bt_i2s_task_handler(void *arg)
      */
     const size_t item_size_upto = 240 * 6;
     size_t bytes_written = 0;
+    int32_t *in_buf = (int32_t *)malloc(item_size_upto/ (2 * sizeof(int16_t)));
 
     for (;;) {
         if (pdTRUE == xSemaphoreTake(s_i2s_write_semaphore, portMAX_DELAY)) {
@@ -137,16 +138,24 @@ static void bt_i2s_task_handler(void *arg)
                     ringbuffer_mode = RINGBUFFER_MODE_PREFETCHING;
                     break;
                 }
+                size_t frames = item_size / (2 * sizeof(int16_t));
+                
+
+                for(size_t i = 0; i < frames; i++){
+                    in_buf[i] = (int32_t)data[i];
+                }
 
             #ifdef CONFIG_EXAMPLE_A2DP_SINK_OUTPUT_INTERNAL_DAC
                 dac_continuous_write(tx_chan, data, item_size, &bytes_written, -1);
             #else
-                i2s_channel_write(tx_chan, data, item_size, &bytes_written, portMAX_DELAY);
+                i2s_channel_write(tx_chan, in_buf, frames * 2 * sizeof(int32_t), &bytes_written, portMAX_DELAY);
             #endif
                 vRingbufferReturnItem(s_ringbuf_i2s, (void *)data);
+                
             }
         }
     }
+    free(in_buf);
 }
 
 /********************************
@@ -210,7 +219,7 @@ void bt_i2s_task_start_up(void)
         ESP_LOGE(BT_APP_CORE_TAG, "%s, ringbuffer create failed", __func__);
         return;
     }
-    xTaskCreate(bt_i2s_task_handler, "BtI2STask", 2048, NULL, configMAX_PRIORITIES - 3, &s_bt_i2s_task_handle);
+    xTaskCreate(bt_i2s_task_handler, "BtI2STask", 8192, NULL, configMAX_PRIORITIES - 3, &s_bt_i2s_task_handle);
 }
 
 void bt_i2s_task_shut_down(void)
