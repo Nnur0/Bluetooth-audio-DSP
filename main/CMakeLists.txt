@@ -16,6 +16,7 @@ idf_component_register(
                 esp_ringbuf 
                 esp_driver_dac
                 esp_adc
+                driver
                         
         INCLUDE_DIRS 
                 "bluetooth"

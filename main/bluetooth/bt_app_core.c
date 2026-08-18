@@ -25,7 +25,7 @@
 #include "../i2s.h"
 
 #include "esp_timer.h"
-
+#include "driver/gpio.h"
 
 #define RINGBUF_HIGHEST_WATER_LEVEL    (32 * 1024)
 #define RINGBUF_PREFETCH_WATER_LEVEL   (20 * 1024)
@@ -118,7 +118,7 @@ static void bt_app_task_handler(void *arg)
         }
     }
 }
-
+#define DEBUG_GPIO GPIO_NUM_12
 static void bt_i2s_task_handler(void *arg)
 {
     uint8_t *data = NULL;
@@ -143,6 +143,17 @@ static void bt_i2s_task_handler(void *arg)
     // ESP_ERROR_CHECK(i2s_channel_enable(tx_chan_1));
     // ESP_ERROR_CHECK(i2s_channel_enable(tx_chan_2));
 
+    gpio_config_t io_conf = {
+        .pin_bit_mask = 1ULL << DEBUG_GPIO,
+        .mode = GPIO_MODE_OUTPUT,
+        .pull_up_en = GPIO_PULLUP_DISABLE,
+        .pull_down_en = GPIO_PULLDOWN_DISABLE,
+        .intr_type = GPIO_INTR_DISABLE,
+    };
+
+    ESP_ERROR_CHECK(gpio_config(&io_conf));
+    gpio_set_level(DEBUG_GPIO, 0);
+
     size_t w_bytes = 0;
 
     for (;;) {
@@ -154,17 +165,28 @@ static void bt_i2s_task_handler(void *arg)
                 if (item_size == 0) {
                     ESP_LOGI(BT_APP_CORE_TAG, "ringbuffer underflowed! mode changed: RINGBUFFER_MODE_PREFETCHING");
                     ringbuffer_mode = RINGBUFFER_MODE_PREFETCHING;
+                    gpio_set_level(DEBUG_GPIO, 1);
                     break;
+                }
+                else{
+                    gpio_set_level(DEBUG_GPIO, 0);
                 }
                 //---------------
                 // todo data to in_buf
                 size_t frames = item_size / (2 * sizeof(int16_t));
                 // int64_t t0 = esp_timer_get_time();
+
+
+                // if (frames != 240) {
+                //     gpio_set_level(DEBUG_GPIO, 1);
+                // } else {
+                //     gpio_set_level(DEBUG_GPIO, 0);
+                // }
                 dummy_process_block((int16_t *)data, M_Buf, H_L_Buf, frames);
                 vRingbufferReturnItem(s_ringbuf_i2s, (void *)data);
                 // int64_t t1 = esp_timer_get_time();
                 // ESP_LOGI("TIME", "%lld us", t1 - t0);
-                // ESP_LOGI("FRAMYES", "%u", (unsigned)frames);
+                // ESP_LOGI("FRAMES", "%u", (unsigned)frames);
                 // ESP_LOGI("STACK", "remaining=%u", uxTaskGetStackHighWaterMark(NULL));
                 // heap_caps_check_integrity_all(true);
                 
