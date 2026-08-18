@@ -119,6 +119,10 @@ static void bt_app_task_handler(void *arg)
     }
 }
 
+#define FRAME_SIZE       4
+#define PROCESS_FRAMES   240
+#define PROCESS_BYTES    (PROCESS_FRAMES * FRAME_SIZE)
+
 static void bt_i2s_task_handler(void *arg)
 {
     uint8_t *data = NULL;
@@ -145,33 +149,66 @@ static void bt_i2s_task_handler(void *arg)
 
     size_t w_bytes = 0;
 
+    static int16_t input_buf[PROCESS_FRAMES * 2];
+    size_t input_bytes = 0;
+
     for (;;) {
         if (pdTRUE == xSemaphoreTake(s_i2s_write_semaphore, portMAX_DELAY)) {
             for (;;) {
                 item_size = 0;
                 /* receive data from ringbuffer and write it to I2S DMA transmit buffer */
-                data = (uint8_t *)xRingbufferReceiveUpTo(s_ringbuf_i2s, &item_size, (TickType_t)pdMS_TO_TICKS(20), item_size_upto);
-                if (item_size == 0) {
-                    ESP_LOGI(BT_APP_CORE_TAG, "ringbuffer underflowed! mode changed: RINGBUFFER_MODE_PREFETCHING");
-                    ringbuffer_mode = RINGBUFFER_MODE_PREFETCHING;
-                    break;
+                // data = (uint8_t *)xRingbufferReceiveUpTo(s_ringbuf_i2s, &item_size, (TickType_t)pdMS_TO_TICKS(20), item_size_upto);
+                // if (item_size == 0) {
+                //     ESP_LOGI(BT_APP_CORE_TAG, "ringbuffer underflowed! mode changed: RINGBUFFER_MODE_PREFETCHING");
+                //     ringbuffer_mode = RINGBUFFER_MODE_PREFETCHING;
+                //     break;
+                // }
+
+                while (input_bytes < PROCESS_BYTES) {
+
+                    size_t item_size = 0;
+
+                    uint8_t *data = xRingbufferReceiveUpTo(
+                        s_ringbuf_i2s,
+                        &item_size,
+                        pdMS_TO_TICKS(20),
+                        PROCESS_BYTES - input_bytes
+                    );
+
+                    if (data == NULL || item_size == 0) {
+                        // Underflow
+                        ESP_LOGI(BT_APP_CORE_TAG, "ringbuffer underflowed! mode changed: RINGBUFFER_MODE_PREFETCHING");
+                        ringbuffer_mode = RINGBUFFER_MODE_PREFETCHING;
+                        break;
+                    }
+
+                    memcpy(
+                        ((uint8_t *)input_buf) + input_bytes,
+                        data,
+                        item_size
+                    );
+
+                    input_bytes += item_size;
+
+                    vRingbufferReturnItem(s_ringbuf_i2s, data);
                 }
+
                 //---------------
                 // todo data to in_buf
                 size_t frames = item_size / (2 * sizeof(int16_t));
                 // int64_t t0 = esp_timer_get_time();
-                dummy_process_block((int16_t *)data, M_Buf, H_L_Buf, frames);
-                vRingbufferReturnItem(s_ringbuf_i2s, (void *)data);
+                dummy_process_block((int16_t *)input_buf, M_Buf, H_L_Buf, PROCESS_FRAMES);
+                // vRingbufferReturnItem(s_ringbuf_i2s, (void *)data);
                 // int64_t t1 = esp_timer_get_time();
                 // ESP_LOGI("TIME", "%lld us", t1 - t0);
-                // ESP_LOGI("FRAMYES", "%u", (unsigned)frames);
+                // ESP_LOGI("FRAMES", "%u", (unsigned)frames);
                 // ESP_LOGI("STACK", "remaining=%u", uxTaskGetStackHighWaterMark(NULL));
                 // heap_caps_check_integrity_all(true);
                 
-                size_t out_bytes = frames * 2 * sizeof(int32_t);
+                size_t out_bytes = PROCESS_FRAMES * 2 * sizeof(int32_t);
 
                 i2s_channel_write(tx_chan_1, M_Buf, out_bytes, &w_bytes, portMAX_DELAY);
-                i2s_channel_write(tx_chan_2, H_L_Buf, out_bytes, &w_bytes, portMAX_DELAY);
+                // i2s_channel_write(tx_chan_2, H_L_Buf, out_bytes, &w_bytes, portMAX_DELAY);
                 //--------------
 
             // #ifdef CONFIG_EXAMPLE_A2DP_SINK_OUTPUT_INTERNAL_DAC
