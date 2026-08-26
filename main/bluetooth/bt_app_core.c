@@ -148,6 +148,28 @@ static void bt_i2s_task_handler(void *arg)
     for (;;) {
         if (pdTRUE == xSemaphoreTake(s_i2s_write_semaphore, portMAX_DELAY)) {
             for (;;) {
+                // size_t free_size;
+                // size_t read_ptr;
+                // size_t write_ptr;
+                // size_t items_waiting;
+                // size_t available_size;
+
+                // vRingbufferGetInfo(
+                //     s_ringbuf_i2s,
+                //     &free_size,
+                //     &read_ptr,
+                //     &write_ptr,
+                //     &items_waiting,
+                //     &available_size
+                // );
+
+                // size_t waiting = RINGBUF_HIGHEST_WATER_LEVEL - free_size;
+                // waiting = waiting / (2 * sizeof(int16_t));
+                // ESP_LOGI("waiting", "%u", (unsigned)waiting);
+                // if (waiting < 240) {
+                //     ESP_LOGI(BT_APP_CORE_TAG, "waiting < 240");
+                //     continue;
+                // }
                 item_size = 0;
                 /* receive data from ringbuffer and write it to I2S DMA transmit buffer */
                 data = (uint8_t *)xRingbufferReceiveUpTo(s_ringbuf_i2s, &item_size, (TickType_t)pdMS_TO_TICKS(20), item_size_upto);
@@ -164,7 +186,7 @@ static void bt_i2s_task_handler(void *arg)
                 vRingbufferReturnItem(s_ringbuf_i2s, (void *)data);
                 // int64_t t1 = esp_timer_get_time();
                 // ESP_LOGI("TIME", "%lld us", t1 - t0);
-                // ESP_LOGI("FRAMYES", "%u", (unsigned)frames);
+                // ESP_LOGI("FRAMES", "%u", (unsigned)frames);
                 // ESP_LOGI("STACK", "remaining=%u", uxTaskGetStackHighWaterMark(NULL));
                 // heap_caps_check_integrity_all(true);
                 
